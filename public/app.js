@@ -60,6 +60,19 @@ const I18N = {
     verifySaved: (id, disputed) =>
       disputed ? `${id} वर अद्याप काम झाले नसल्याची नोंद झाली आहे.` : `${id} साठी तुमची पडताळणी जतन झाली आहे.`
   },
+  "hi-IN": {
+    noisy: "आस-पास का शोर ज़्यादा है या बात साफ़ नहीं आई। कृपया शांत जगह से दोबारा बोलें या सैंपल चुनें।",
+    confirmWithArea: (area, cat) =>
+      `मैं समझा: ${area} में ${cat} की समस्या है। क्या मैं इसे दर्ज कर दूँ?`,
+    askLocation: (cat) =>
+      `${cat} की समस्या समझ आई, लेकिन जगह साफ़ नहीं है। कृपया 🎙️ बोलकर या 📍 GPS से जगह जोड़ें।`,
+    ticketCreated: (id, cat, area) =>
+      `टिकट ${id} (${cat} — ${area}) दर्ज हो गई है।`,
+    statusReply: (id, status) =>
+      `टिकट ${id} की स्थिति है: ${status}।`,
+    verifySaved: (id, disputed) =>
+      disputed ? `${id} पर अभी भी काम बाकी होने की शिकायत दर्ज हुई है।` : `${id} के लिए पुष्टि दर्ज हो गई है।`
+  },
   "en-IN": {
     noisy: "Background noise was too high or the speech was unclear. Please speak from a quieter spot or pick a sample phrase.",
     confirmWithArea: (area, cat) =>
@@ -72,19 +85,6 @@ const I18N = {
       `Current status for ticket ${id} is: ${status}.`,
     verifySaved: (id, disputed) =>
       disputed ? `Dispute recorded for ${id} as still unresolved.` : `Community update saved for ${id}.`
-  },
-  "hi-IN": {
-    noisy: "Aas-paas ka shor zyada hai ya baat saaf nahi aayi. Kripya thoda shant jagah se dobara bolein ya sample phrase chunein.",
-    confirmWithArea: (area, cat) =>
-      `Maine samjha: ${area} mein ${cat} ki samasya hai. Kya main ise darj kar doon?`,
-    askLocation: (cat) =>
-      `${cat} ki samasya samajh aayi, lekin jagah nahi mili. Kripya 🎙️ bolkar ya 📍 GPS se jagah jodein.`,
-    ticketCreated: (id, cat, area) =>
-      `Ticket ${id} (${cat} — ${area}) darj ho gayi hai.`,
-    statusReply: (id, status) =>
-      `Ticket ${id} ka status hai: ${status}.`,
-    verifySaved: (id, disputed) =>
-      disputed ? `${id} par still broken / dispute darj ho gaya hai.` : `${id} ke liye community update save ho gaya hai.`
   }
 };
 
@@ -93,17 +93,17 @@ function getCopy() {
   if (I18N[selected]) return I18N[selected];
   const langName = langSelect.options[langSelect.selectedIndex]?.text || selected;
   return {
-    noisy: `Unclear audio in ${langName}. Please speak clearly or choose a sample phrase.`,
+    noisy: `${langName}: Audio unclear or noisy. Please speak from a quieter spot or choose a sample phrase.`,
     confirmWithArea: (area, cat) =>
-      `[${langName}] Understood: ${cat} issue at ${area}. Should I submit this ticket?`,
+      `${langName}: Understood ${cat} issue at ${area}. Submit this ticket?`,
     askLocation: (cat) =>
-      `[${langName}] Detected ${cat}, but location is missing. Use 🎙️ Speak or 📍 GPS below.`,
+      `${langName}: Detected ${cat} issue, but location is missing. Use 🎙️ Speak or 📍 GPS below.`,
     ticketCreated: (id, cat, area) =>
-      `[${langName}] Ticket ${id} (${cat} — ${area}) has been filed.`,
+      `${langName}: Ticket ${id} (${cat} — ${area}) submitted.`,
     statusReply: (id, status) =>
-      `[${langName}] Ticket ${id} status: ${status}.`,
+      `${langName}: Ticket ${id} status is ${status}.`,
     verifySaved: (id, disputed) =>
-      disputed ? `[${langName}] ${id} marked as disputed.` : `[${langName}] Verification saved for ${id}.`
+      disputed ? `${langName}: ${id} marked as disputed.` : `${langName}: Verification saved for ${id}.`
   };
 }
 
@@ -112,34 +112,36 @@ function setVoiceState(mode, text) {
   voiceStateBadge.textContent = text;
 }
 
-function pickBestVoice(targetLang) {
+function findMatchingVoice(targetLang) {
   if (!availableVoices.length) loadVoices();
   if (!availableVoices.length) return null;
   const langPrefix = (targetLang || "en-IN").split("-")[0].toLowerCase();
   const exact = availableVoices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase());
-  if (exact) return exact;
+  if (exact) return { voice: exact, matchedLang: true };
   const prefixMatch = availableVoices.find((v) => v.lang.toLowerCase().startsWith(langPrefix));
-  if (prefixMatch) return prefixMatch;
-  const naturalEnglish = availableVoices.find(
-    (v) => /natural|neural|google|india|en-in/i.test(`${v.name} ${v.lang}`)
-  );
-  return naturalEnglish || availableVoices[0];
+  if (prefixMatch) return { voice: prefixMatch, matchedLang: true };
+  return { voice: null, matchedLang: false };
 }
 
 function speakBack(message) {
   if (!("speechSynthesis" in window) || !message) return;
   window.speechSynthesis.cancel();
-  const utter = new SpeechSynthesisUtterance(message);
-  const chosenVoice = pickBestVoice(langSelect.value);
-  if (chosenVoice) {
-    utter.voice = chosenVoice;
-    utter.lang = chosenVoice.lang;
-  } else {
-    utter.lang = langSelect.value;
+  const chosen = findMatchingVoice(langSelect.value);
+  if (!chosen || !chosen.matchedLang) {
+    // Do not speak English TTS when user selected a non-English language that lacks a device voice
+    if (langSelect.value.startsWith("en")) {
+      const utter = new SpeechSynthesisUtterance(message);
+      utter.lang = langSelect.value;
+      utter.rate = 0.95;
+      window.speechSynthesis.speak(utter);
+    }
+    return;
   }
-  // Slightly slower, warmer cadence than default 1.0 to reduce robotic clipping
+  const utter = new SpeechSynthesisUtterance(message);
+  utter.voice = chosen.voice;
+  utter.lang = chosen.voice.lang;
   utter.rate = 0.94;
-  utter.pitch = 1.02;
+  utter.pitch = 1.0;
   window.speechSynthesis.speak(utter);
 }
 
@@ -160,6 +162,15 @@ function isNoisyOrUnclear(text) {
   return !clean || clean.length < 4 || /(shhh|noise|unclear|mumble|xxxx)/.test(clean);
 }
 
+function appendVoiceNoteIfNeeded(text) {
+  const chosen = findMatchingVoice(langSelect.value);
+  const langLabel = langSelect.options[langSelect.selectedIndex]?.text || langSelect.value;
+  if (!langSelect.value.startsWith("en") && (!chosen || !chosen.matchedLang)) {
+    return `${text} (Note: No ${langLabel} audio voice is installed on this device, so reply is shown in text.)`;
+  }
+  return text;
+}
+
 async function analyzeTranscript() {
   const text = reportTranscript.value.trim();
   const copy = getCopy();
@@ -169,7 +180,7 @@ async function analyzeTranscript() {
 
   if (isNoisyOrUnclear(text)) {
     setVoiceState("warn", "Unclear / Noisy Audio");
-    spokenReplyBox.textContent = copy.noisy;
+    spokenReplyBox.textContent = appendVoiceNoteIfNeeded(copy.noisy);
     draftArea.value = "";
     draftSummary.value = "";
     draftCard.classList.remove("hidden");
@@ -191,14 +202,15 @@ async function analyzeTranscript() {
   draftSummary.value = parsed.summary || "";
 
   if (!parsed.area || parsed.locationMissing) {
-    locationPromptBox.textContent = copy.askLocation(parsed.category);
+    const askText = copy.askLocation(parsed.category);
+    locationPromptBox.textContent = askText;
     locationPromptBox.classList.remove("hidden");
-    spokenReplyBox.textContent = copy.askLocation(parsed.category);
+    spokenReplyBox.textContent = appendVoiceNoteIfNeeded(askText);
     setVoiceState("warn", "Location Needed");
-    speakBack(copy.askLocation(parsed.category));
+    speakBack(askText);
   } else {
     const promptText = copy.confirmWithArea(parsed.area, parsed.category);
-    spokenReplyBox.textContent = promptText;
+    spokenReplyBox.textContent = appendVoiceNoteIfNeeded(promptText);
     setVoiceState("idle", "Ready for Confirmation");
     speakBack(promptText);
   }
@@ -328,7 +340,7 @@ submitTicketBtn.addEventListener("click", async () => {
 
   const copy = getCopy();
   const msg = copy.ticketCreated(data.ticket.id, data.ticket.category, data.ticket.area);
-  createdBanner.textContent = msg;
+  createdBanner.textContent = appendVoiceNoteIfNeeded(msg);
   createdBanner.classList.remove("hidden");
   draftCard.classList.add("hidden");
   speakBack(msg);
