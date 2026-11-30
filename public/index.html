@@ -93,6 +93,7 @@
               <option>Streetlight</option>
               <option>Drainage & Water</option>
               <option>Pothole & Road</option>
+              <option>Street / Civic Issue</option>
             </select>
           </div>
           <div>
@@ -140,10 +141,13 @@
     <!-- TAB 3: VOICE STATUS CHECK -->
     <section id="statusTab" class="tab-panel">
       <div class="card">
-        <h2>Ask Status by Voice</h2>
-        <p class="hint">Ask about a ticket or issue type in your selected language.</p>
+        <div class="section-head">
+          <h2>Ask Status by Voice</h2>
+          <span id="statusMicBadge" class="status-pill idle">Mic Ready</span>
+        </div>
+        <p class="hint">Tap <strong>Speak Status Question</strong> to record your question, or pick a quick question below.</p>
         <div class="btn-row">
-          <button id="micStatusBtn" class="btn primary" type="button">Speak Status Question</button>
+          <button id="micStatusBtn" class="btn primary" type="button">🎙️ Speak Status Question</button>
           <button type="button" class="chip" data-status-query="Mera streetlight wala complaint ka kya hua?">Ask: Streetlight</button>
           <button type="button" class="chip" data-status-query="Main market kachra ticket JN-102 ka status batao">Ask: JN-102</button>
         </div>

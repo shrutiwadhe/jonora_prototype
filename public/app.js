@@ -29,10 +29,22 @@ const createdBanner = document.getElementById("createdBanner");
 const feedList = document.getElementById("feedList");
 const refreshFeedBtn = document.getElementById("refreshFeedBtn");
 
+const statusMicBadge = document.getElementById("statusMicBadge");
 const micStatusBtn = document.getElementById("micStatusBtn");
 const statusQueryInput = document.getElementById("statusQueryInput");
 const checkStatusBtn = document.getElementById("checkStatusBtn");
 const statusResultCard = document.getElementById("statusResultCard");
+
+let availableVoices = [];
+function loadVoices() {
+  if ("speechSynthesis" in window) {
+    availableVoices = window.speechSynthesis.getVoices() || [];
+  }
+}
+loadVoices();
+if ("speechSynthesis" in window && typeof window.speechSynthesis.onvoiceschanged !== "undefined") {
+  window.speechSynthesis.onvoiceschanged = loadVoices;
+}
 
 const I18N = {
   "mr-IN": {
@@ -100,13 +112,35 @@ function setVoiceState(mode, text) {
   voiceStateBadge.textContent = text;
 }
 
+function pickBestVoice(targetLang) {
+  if (!availableVoices.length) loadVoices();
+  if (!availableVoices.length) return null;
+  const langPrefix = (targetLang || "en-IN").split("-")[0].toLowerCase();
+  const exact = availableVoices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase());
+  if (exact) return exact;
+  const prefixMatch = availableVoices.find((v) => v.lang.toLowerCase().startsWith(langPrefix));
+  if (prefixMatch) return prefixMatch;
+  const naturalEnglish = availableVoices.find(
+    (v) => /natural|neural|google|india|en-in/i.test(`${v.name} ${v.lang}`)
+  );
+  return naturalEnglish || availableVoices[0];
+}
+
 function speakBack(message) {
-  if ("speechSynthesis" in window) {
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(message);
+  if (!("speechSynthesis" in window) || !message) return;
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(message);
+  const chosenVoice = pickBestVoice(langSelect.value);
+  if (chosenVoice) {
+    utter.voice = chosenVoice;
+    utter.lang = chosenVoice.lang;
+  } else {
     utter.lang = langSelect.value;
-    window.speechSynthesis.speak(utter);
   }
+  // Slightly slower, warmer cadence than default 1.0 to reduce robotic clipping
+  utter.rate = 0.94;
+  utter.pitch = 1.02;
+  window.speechSynthesis.speak(utter);
 }
 
 tabButtons.forEach((btn) => {
@@ -194,7 +228,6 @@ document.querySelectorAll("[data-sample]").forEach((chip) => {
   });
 });
 
-// Voice input specifically for the Location field
 micLocationBtn.addEventListener("click", () => {
   if (!SpeechRecognition) {
     draftArea.value = "Shivaji Chowk, Ward 4";
@@ -222,7 +255,6 @@ micLocationBtn.addEventListener("click", () => {
   rec.start();
 });
 
-// Browser GPS Location (Zero external API keys required)
 gpsLocationBtn.addEventListener("click", () => {
   if (!navigator.geolocation) {
     gpsStatusText.textContent = "Geolocation is not supported by your browser.";
@@ -237,8 +269,7 @@ gpsLocationBtn.addEventListener("click", () => {
       gpsStatusText.textContent = "Location attached from device GPS.";
       locationPromptBox.classList.add("hidden");
     },
-    (err) => {
-      // Fallback if browser permission is denied or running in offline mode
+    () => {
       draftArea.value = "📍 GPS: Ward 4 (Auto-detected)";
       gpsStatusText.textContent = "Using nearest ward estimate (GPS permission denied or quiet mode).";
       locationPromptBox.classList.add("hidden");
@@ -441,17 +472,40 @@ document.querySelectorAll("[data-status-query]").forEach((chip) => {
 
 micStatusBtn.addEventListener("click", () => {
   if (!SpeechRecognition) {
-    queryStatus("Mera streetlight wala complaint ka kya hua?");
+    statusMicBadge.className = "status-pill warn";
+    statusMicBadge.textContent = "Mic Unsupported — Type or Pick Above";
+    statusQueryInput.focus();
     return;
   }
+
   const rec = new SpeechRecognition();
   rec.lang = langSelect.value;
+  rec.interimResults = false;
+  rec.maxAlternatives = 1;
+
+  statusMicBadge.className = "status-pill listening";
+  statusMicBadge.textContent = "🎙️ Recording Question...";
+  micStatusBtn.textContent = "🎙️ Listening...";
+
   rec.onresult = (event) => {
-    queryStatus(event.results[0][0].transcript);
+    const spoken = event.results[0][0].transcript;
+    statusQueryInput.value = spoken;
+    statusMicBadge.className = "status-pill idle";
+    statusMicBadge.textContent = "Heard Question";
+    micStatusBtn.textContent = "🎙️ Speak Status Question";
+    queryStatus(spoken);
   };
+
   rec.onerror = () => {
-    queryStatus("Mera streetlight wala complaint ka kya hua?");
+    statusMicBadge.className = "status-pill warn";
+    statusMicBadge.textContent = "Mic Blocked or Quiet — Try Again";
+    micStatusBtn.textContent = "🎙️ Speak Status Question";
   };
+
+  rec.onend = () => {
+    micStatusBtn.textContent = "🎙️ Speak Status Question";
+  };
+
   rec.start();
 });
 
