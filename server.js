@@ -82,7 +82,7 @@ function classifyComplaint(transcript, language = "hi-IN") {
     "Streetlight": /(streetlight|street light|light|andhera|bulb|pole|diva|batti|lamp|लाइट|बत्ती|अंधेरा|दिव्या|दिवा)/.test(text),
     "Pothole & Road": /(pothole|gaddha|khadda|road|sadak|rasta|bike|damage|गड्ढा|खड्डा|रस्ता|सड़क)/.test(text),
     "Drainage & Water": /(drain|nala|pani|water|waterlog|sewage|gutter|flood|नाला|पाणी|पानी|गटर)/.test(text),
-    "Garbage & Waste": /(garbage|kachra|kacra|bin|trash|badboo|smell|safai|waste|कचरा|कचऱ्या|घाण|सफाई)/.test(text)
+    "Garbage & Waste": /(garbage|kachra|kacra|bin|trash|badboo|smell|safai|waste|कचरा|कचऱ्या|घाण|सफाई|ਕੂੜਾ|ਕਚਰਾ|ਸਫਾਈ)/.test(text)
   };
 
   const matchedCategories = Object.keys(matches).filter((k) => matches[k]);

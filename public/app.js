@@ -342,7 +342,8 @@ submitTicketBtn.addEventListener("click", async () => {
   const msg = copy.ticketCreated(data.ticket.id, data.ticket.category, data.ticket.area);
   createdBanner.textContent = appendVoiceNoteIfNeeded(msg);
   createdBanner.classList.remove("hidden");
-  draftCard.classList.add("hidden");
+  draftCard.classList.add("hidden"); locationPromptBox.classList.add("hidden");
+setVoiceState("idle", "Idle — Ready to Listen");
   speakBack(msg);
   loadComplaints();
 });
