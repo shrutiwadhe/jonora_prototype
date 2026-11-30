@@ -86,7 +86,7 @@ function classifyComplaint(transcript, language = "hi-IN") {
   };
 
   const matchedCategories = Object.keys(matches).filter((k) => matches[k]);
-  let category = "Needs Review";
+  let category = "Street / Civic Issue";
   let lowConfidence = false;
 
   if (matchedCategories.length === 1) {
@@ -95,7 +95,7 @@ function classifyComplaint(transcript, language = "hi-IN") {
     category = matchedCategories[0];
   } else {
     lowConfidence = true;
-    category = "Garbage & Waste";
+    category = "Street / Civic Issue";
   }
 
   let area = "";
@@ -113,7 +113,13 @@ function classifyComplaint(transcript, language = "hi-IN") {
   ];
 
   const foundLandmark = landmarkPatterns.find((item) => item.match.test(raw));
-  const afterNearMatch = raw.match(/(?:near|paas|ke paas|jawalk|जवळ|के पास|mein|madhe|मध्ये|में)\s+([a-zA-Z\u0900-\u097F0-9\s]{3,32})/i);
+  const afterNearMatch = raw.match(/(?:near|paas|ke paas|jawalk|जवळ|के पास)\s+([a-zA-Z\u0900-\u097F0-9\s]{2,22})/i);
+
+  const candidateAfterNear = afterNearMatch ? afterNearMatch[1].trim() : "";
+  const looksLikeClauseOrVerb =
+    /(झाली|आहेत|रस्त्यावर|गर्दी|खूप|बहुत|बंद|है|था|आया|गया|करो|बताओ|issue|problem|road|street|garbage|kachra)/i.test(
+      candidateAfterNear
+    );
 
   if (foundLandmark && wardMatch) {
     area = `${foundLandmark.label}, ${toTitleCase(wardMatch[0])}`;
@@ -121,8 +127,8 @@ function classifyComplaint(transcript, language = "hi-IN") {
     area = foundLandmark.label;
   } else if (wardMatch) {
     area = toTitleCase(wardMatch[0]);
-  } else if (afterNearMatch && !/(kachra|garbage|light|pothole|gaddha|nala|pani|कचरा|गड्ढा|नाला|पानी)/i.test(afterNearMatch[1])) {
-    area = toTitleCase(afterNearMatch[1].trim());
+  } else if (candidateAfterNear && !looksLikeClauseOrVerb && candidateAfterNear.split(/\s+/).length <= 3) {
+    area = toTitleCase(candidateAfterNear);
   } else {
     locationMissing = true;
   }
@@ -134,7 +140,7 @@ function classifyComplaint(transcript, language = "hi-IN") {
     severity = "High";
   }
 
-  const summary = buildSimpleSummary(category, area || "unspecified location", raw);
+  const summary = buildSimpleSummary(category, area || "local area", raw);
 
   return {
     category,
