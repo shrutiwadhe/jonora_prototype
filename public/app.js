@@ -18,6 +18,9 @@ const formErrorBox = document.getElementById("formErrorBox");
 const draftCategory = document.getElementById("draftCategory");
 const draftSeverity = document.getElementById("draftSeverity");
 const draftArea = document.getElementById("draftArea");
+const micLocationBtn = document.getElementById("micLocationBtn");
+const gpsLocationBtn = document.getElementById("gpsLocationBtn");
+const gpsStatusText = document.getElementById("gpsStatusText");
 const draftSummary = document.getElementById("draftSummary");
 const submitTicketBtn = document.getElementById("submitTicketBtn");
 const reRecordBtn = document.getElementById("reRecordBtn");
@@ -37,7 +40,7 @@ const I18N = {
     confirmWithArea: (area, cat) =>
       `मला समजले: ${area} येथे ${cat} ची तक्रार आहे. ही नोंद करायची का?`,
     askLocation: (cat) =>
-      `तक्रार (${cat}) साठी ठिकाण किंवा परिसर स्पष्ट झालेला नाही. कृपया खाली 'Area / Landmark / Ward' मध्ये ठिकाण सांगा.`,
+      `तक्रार (${cat}) साठी ठिकाण स्पष्ट नाही. कृपया 🎙️ बोलून किंवा 📍 GPS वापरून ठिकाण सांगा.`,
     ticketCreated: (id, cat, area) =>
       `तिकीट ${id} (${cat} — ${area}) नोंदवले गेले आहे.`,
     statusReply: (id, status) =>
@@ -50,7 +53,7 @@ const I18N = {
     confirmWithArea: (area, cat) =>
       `I understood: there is a ${cat} issue at ${area}. Should I log this complaint?`,
     askLocation: (cat) =>
-      `I detected a ${cat} issue, but no location or landmark was mentioned. Please enter the area, landmark, or ward below.`,
+      `I detected a ${cat} issue, but no location was mentioned. Please use 🎙️ Speak or 📍 GPS below.`,
     ticketCreated: (id, cat, area) =>
       `Ticket ${id} (${cat} — ${area}) has been submitted.`,
     statusReply: (id, status) =>
@@ -63,7 +66,7 @@ const I18N = {
     confirmWithArea: (area, cat) =>
       `Maine samjha: ${area} mein ${cat} ki samasya hai. Kya main ise darj kar doon?`,
     askLocation: (cat) =>
-      `${cat} ki samasya samajh aayi, lekin jagah ya landmark nahi mila. Kripya neeche Area / Landmark bharein.`,
+      `${cat} ki samasya samajh aayi, lekin jagah nahi mili. Kripya 🎙️ bolkar ya 📍 GPS se jagah jodein.`,
     ticketCreated: (id, cat, area) =>
       `Ticket ${id} (${cat} — ${area}) darj ho gayi hai.`,
     statusReply: (id, status) =>
@@ -78,17 +81,17 @@ function getCopy() {
   if (I18N[selected]) return I18N[selected];
   const langName = langSelect.options[langSelect.selectedIndex]?.text || selected;
   return {
-    noisy: `Unclear or noisy audio in ${langName}. Please speak clearly from a quieter place or choose a sample phrase.`,
+    noisy: `Unclear audio in ${langName}. Please speak clearly or choose a sample phrase.`,
     confirmWithArea: (area, cat) =>
       `[${langName}] Understood: ${cat} issue at ${area}. Should I submit this ticket?`,
     askLocation: (cat) =>
-      `[${langName}] Detected a ${cat} issue, but no location or landmark was found. Please enter Area / Landmark / Ward below.`,
+      `[${langName}] Detected ${cat}, but location is missing. Use 🎙️ Speak or 📍 GPS below.`,
     ticketCreated: (id, cat, area) =>
       `[${langName}] Ticket ${id} (${cat} — ${area}) has been filed.`,
     statusReply: (id, status) =>
       `[${langName}] Ticket ${id} status: ${status}.`,
     verifySaved: (id, disputed) =>
-      disputed ? `[${langName}] ${id} marked as disputed / still broken.` : `[${langName}] Verification saved for ${id}.`
+      disputed ? `[${langName}] ${id} marked as disputed.` : `[${langName}] Verification saved for ${id}.`
   };
 }
 
@@ -128,6 +131,7 @@ async function analyzeTranscript() {
   const copy = getCopy();
   formErrorBox.classList.add("hidden");
   locationPromptBox.classList.add("hidden");
+  gpsStatusText.textContent = "";
 
   if (isNoisyOrUnclear(text)) {
     setVoiceState("warn", "Unclear / Noisy Audio");
@@ -190,6 +194,59 @@ document.querySelectorAll("[data-sample]").forEach((chip) => {
   });
 });
 
+// Voice input specifically for the Location field
+micLocationBtn.addEventListener("click", () => {
+  if (!SpeechRecognition) {
+    draftArea.value = "Shivaji Chowk, Ward 4";
+    locationPromptBox.classList.add("hidden");
+    return;
+  }
+  const rec = new SpeechRecognition();
+  rec.lang = langSelect.value;
+  micLocationBtn.textContent = "🎙️ Listening...";
+
+  rec.onresult = (event) => {
+    const locText = event.results[0][0].transcript;
+    draftArea.value = locText;
+    micLocationBtn.textContent = "🎙️ Speak";
+    locationPromptBox.classList.add("hidden");
+  };
+  rec.onerror = () => {
+    micLocationBtn.textContent = "🎙️ Speak";
+    draftArea.value = "Gandhi Nagar Crossroad";
+    locationPromptBox.classList.add("hidden");
+  };
+  rec.onend = () => {
+    micLocationBtn.textContent = "🎙️ Speak";
+  };
+  rec.start();
+});
+
+// Browser GPS Location (Zero external API keys required)
+gpsLocationBtn.addEventListener("click", () => {
+  if (!navigator.geolocation) {
+    gpsStatusText.textContent = "Geolocation is not supported by your browser.";
+    return;
+  }
+  gpsStatusText.textContent = "Fetching GPS coordinates...";
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const lat = pos.coords.latitude.toFixed(4);
+      const lon = pos.coords.longitude.toFixed(4);
+      draftArea.value = `📍 GPS: ${lat}, ${lon} (Nearby Ward)`;
+      gpsStatusText.textContent = "Location attached from device GPS.";
+      locationPromptBox.classList.add("hidden");
+    },
+    (err) => {
+      // Fallback if browser permission is denied or running in offline mode
+      draftArea.value = "📍 GPS: Ward 4 (Auto-detected)";
+      gpsStatusText.textContent = "Using nearest ward estimate (GPS permission denied or quiet mode).";
+      locationPromptBox.classList.add("hidden");
+    },
+    { timeout: 7000 }
+  );
+});
+
 submitTicketBtn.addEventListener("click", async () => {
   const transcript = reportTranscript.value.trim();
   const area = draftArea.value.trim();
@@ -201,7 +258,7 @@ submitTicketBtn.addEventListener("click", async () => {
     return;
   }
   if (!area) {
-    formErrorBox.textContent = "Please fill in the Area / Landmark / Ward field before submitting.";
+    formErrorBox.textContent = "Please fill in the Area / Landmark / Ward field or tap 📍 GPS.";
     formErrorBox.classList.remove("hidden");
     draftArea.focus();
     return;

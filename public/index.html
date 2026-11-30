@@ -106,7 +106,12 @@
         </div>
 
         <label class="field-label" for="draftArea">Area / Landmark / Ward *</label>
-        <input id="draftArea" type="text" placeholder="e.g., Shivaji Chowk, Ward 4" />
+        <div style="display: flex; gap: 8px; margin-bottom: 6px;">
+          <input id="draftArea" type="text" placeholder="e.g., Shivaji Chowk, Ward 4" style="flex: 1;" />
+          <button id="micLocationBtn" class="btn secondary" type="button" title="Speak Location">🎙️ Speak</button>
+          <button id="gpsLocationBtn" class="btn secondary" type="button" title="Use Device Location">📍 GPS</button>
+        </div>
+        <p id="gpsStatusText" class="hint" style="margin-top: 0; font-size: 0.78rem;"></p>
 
         <label class="field-label" for="draftSummary">Issue Summary *</label>
         <input id="draftSummary" type="text" placeholder="Short summary of the civic problem" />
