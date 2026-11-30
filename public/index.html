@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Janora — Voice-First Civic Accountability</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div>
+        <div class="brand-row">
+          <span class="brand-badge">JANORA</span>
+          <span class="pill">Voice-First Civic Prototype</span>
+        </div>
+        <p class="subtitle">Speak in Hindi, Marathi, or Hinglish to report, verify, and track local issues.</p>
+      </div>
+      <div class="lang-box">
+        <label for="langSelect">Language</label>
+        <select id="langSelect">
+          <option value="hi-IN">Hindi / Hinglish</option>
+          <option value="mr-IN">Marathi / Marathlish</option>
+          <option value="en-IN">English (India)</option>
+        </select>
+      </div>
+    </header>
+
+    <div id="keyBanner" class="info-banner">
+      No secret API key required at startup (Key not set for optional external AI; local voice + rule parser active).
+    </div>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="reportTab">1. Voice Report</button>
+      <button class="tab-btn" data-tab="verifyTab">2. Verify Nearby</button>
+      <button class="tab-btn" data-tab="statusTab">3. Voice Status</button>
+    </nav>
+
+    <!-- TAB 1: VOICE REPORT -->
+    <section id="reportTab" class="tab-panel active">
+      <div class="card mic-card">
+        <div id="voiceStateBadge" class="status-pill idle">Idle — Ready to Listen</div>
+        <button id="micReportBtn" class="mic-btn" type="button">
+          <span class="mic-icon">MIC</span>
+          <span id="micReportLabel">Tap to Speak Issue</span>
+        </button>
+        <p class="hint">Try sample voice phrases if your mic is muted or in a quiet room:</p>
+        <div class="sample-row">
+          <button type="button" class="chip" data-sample="Ward 4 mein do din se kachra nahi utha hai, chowk ke paas">Hindi: Garbage (Ward 4)</button>
+          <button type="button" class="chip" data-sample="Shivaji Chowk ke paas char din se streetlight band hai">Hindi: Streetlight</button>
+          <button type="button" class="chip" data-sample="Main Market Lane madhe kachra khup jamla ahe">Marathi: Market Waste</button>
+          <button type="button" class="chip" data-sample="shhh loud traffic noise background unclear">Test: Noisy Speech</button>
+        </div>
+
+        <label class="field-label" for="reportTranscript">Spoken / Editable Transcript</label>
+        <textarea id="reportTranscript" rows="3" placeholder="Speak your issue or pick a sample phrase above..."></textarea>
+
+        <div class="btn-row">
+          <button id="analyzeBtn" class="btn secondary" type="button">Extract Details</button>
+          <button id="clearNoiseBtn" class="btn ghost" type="button">Simulate Unclear Audio</button>
+        </div>
+      </div>
+
+      <div id="draftCard" class="card draft-card hidden">
+        <h3>Confirm Extracted Complaint</h3>
+        <p id="spokenReplyBox" class="voice-reply"></p>
+        <div class="grid-2">
+          <div>
+            <label class="field-label" for="draftCategory">Category</label>
+            <select id="draftCategory">
+              <option>Garbage & Waste</option>
+              <option>Streetlight</option>
+              <option>Drainage & Water</option>
+              <option>Pothole & Road</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="draftSeverity">Severity</label>
+            <select id="draftSeverity">
+              <option>Moderate</option>
+              <option>High</option>
+              <option>Urgent</option>
+            </select>
+          </div>
+        </div>
+        <label class="field-label" for="draftArea">Area / Landmark</label>
+        <input id="draftArea" type="text" />
+
+        <label class="field-label" for="draftSummary">Summary</label>
+        <input id="draftSummary" type="text" />
+
+        <div class="btn-row">
+          <button id="submitTicketBtn" class="btn primary" type="button">File Civic Ticket</button>
+          <button id="reRecordBtn" class="btn secondary" type="button">Re-speak / Edit</button>
+        </div>
+      </div>
+
+      <div id="createdBanner" class="success-banner hidden"></div>
+    </section>
+
+    <!-- TAB 2: COMMUNITY VERIFICATION -->
+    <section id="verifyTab" class="tab-panel">
+      <div class="card">
+        <div class="section-head">
+          <h2>Nearby Issues & Resolution Check</h2>
+          <button id="refreshFeedBtn" class="btn small secondary" type="button">Refresh</button>
+        </div>
+        <p class="hint">Confirm active neighborhood issues or speak/tap if a marked-resolved problem is still broken.</p>
+        <div id="feedList" class="feed-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: VOICE STATUS CHECK -->
+    <section id="statusTab" class="tab-panel">
+      <div class="card">
+        <h2>Ask Status by Voice</h2>
+        <p class="hint">Ask about a ticket or issue type, such as <em>"Mera streetlight wala complaint ka kya hua?"</em> or <em>"JN-102 status"</em>.</p>
+        <div class="btn-row">
+          <button id="micStatusBtn" class="btn primary" type="button">Speak Status Question</button>
+          <button type="button" class="chip" data-status-query="Mera streetlight wala complaint ka kya hua?">Ask: Streetlight</button>
+          <button type="button" class="chip" data-status-query="Main market kachra ticket JN-102 ka status batao">Ask: JN-102</button>
+        </div>
+        <input id="statusQueryInput" type="text" placeholder="Or type/paste a status question..." />
+        <button id="checkStatusBtn" class="btn secondary" type="button">Check Ticket Status</button>
+
+        <div id="statusResultCard" class="status-result hidden"></div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

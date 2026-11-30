@@ -1,0 +1,10 @@
+{
+  "name": "janora-civic-prototype",
+  "version": "0.2.0",
+  "description": "Multilingual voice-first civic accountability prototype for Indian residents",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "license": "MIT"
+}

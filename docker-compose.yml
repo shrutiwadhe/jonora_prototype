@@ -1,0 +1,10 @@
+services:
+  janora:
+    build: .
+    container_name: janora-prototype
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - OPTIONAL_AI_KEY=${OPTIONAL_AI_KEY:-}
+    restart: unless-stopped
