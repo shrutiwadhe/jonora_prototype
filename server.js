@@ -61,7 +61,7 @@ const complaints = [
   {
     id: "JN-104",
     category: "Pothole & Road",
-    area: " Gandhi Nagar Crossroad, Ward 5",
+    area: "Gandhi Nagar Crossroad, Ward 5",
     severity: "Moderate",
     status: "Submitted",
     summary: "Deep pothole near Gandhi Nagar crossroad risking two-wheelers.",
@@ -75,50 +75,72 @@ const complaints = [
 ];
 
 function classifyComplaint(transcript, language = "hi-IN") {
-  const text = (transcript || "").toLowerCase();
+  const raw = (transcript || "").trim();
+  const text = raw.toLowerCase();
 
-  let category = "Garbage & Waste";
-  if (/(streetlight|light|andhera|bulb|pole|diva|batti|lamp)/.test(text)) {
-    category = "Streetlight";
-  } else if (/(pothole|gaddha|khadda|road|sadak|rasta|bike|damage)/.test(text)) {
-    category = "Pothole & Road";
-  } else if (/(drain|nala|pani|water|waterlog|sewage|gutter|flood)/.test(text)) {
-    category = "Drainage & Water";
-  } else if (/(garbage|kachra|kacra|bin|trash|badboo|smell|safai|waste)/.test(text)) {
+  const matches = {
+    "Streetlight": /(streetlight|street light|light|andhera|bulb|pole|diva|batti|lamp|लाइट|बत्ती|अंधेरा|दिव्या|दिवा)/.test(text),
+    "Pothole & Road": /(pothole|gaddha|khadda|road|sadak|rasta|bike|damage|गड्ढा|खड्डा|रस्ता|सड़क)/.test(text),
+    "Drainage & Water": /(drain|nala|pani|water|waterlog|sewage|gutter|flood|नाला|पाणी|पानी|गटर)/.test(text),
+    "Garbage & Waste": /(garbage|kachra|kacra|bin|trash|badboo|smell|safai|waste|कचरा|कचऱ्या|घाण|सफाई)/.test(text)
+  };
+
+  const matchedCategories = Object.keys(matches).filter((k) => matches[k]);
+  let category = "Needs Review";
+  let lowConfidence = false;
+
+  if (matchedCategories.length === 1) {
+    category = matchedCategories[0];
+  } else if (matchedCategories.length > 1) {
+    category = matchedCategories[0];
+  } else {
+    lowConfidence = true;
     category = "Garbage & Waste";
   }
 
-  let area = "Local Ward Area";
-  const wardMatch = text.match(/ward\s*\d+/i);
-  const landmarkPatterns = [
-    "shivaji chowk",
-    "station road",
-    "main market",
-    "gandhi nagar",
-    "bus stand",
-    "school road",
-    "hospital chowk"
-  ];
-  const matchedLandmark = landmarkPatterns.find((item) => text.includes(item));
+  let area = "";
+  let locationMissing = false;
 
-  if (matchedLandmark && wardMatch) {
-    area = `${toTitleCase(matchedLandmark)}, ${toTitleCase(wardMatch[0])}`;
-  } else if (matchedLandmark) {
-    area = toTitleCase(matchedLandmark);
+  const wardMatch = raw.match(/(?:ward|वार्ड|वॉर्ड)\s*\d+/i);
+  const landmarkPatterns = [
+    { match: /(shivaji chowk|शिवाजी चौक)/i, label: "Shivaji Chowk" },
+    { match: /(station road|स्टेशन रोड)/i, label: "Station Road" },
+    { match: /(main market|मेन मार्केट|मुख्य बाजार)/i, label: "Main Market" },
+    { match: /(gandhi nagar|गांधी नगर)/i, label: "Gandhi Nagar" },
+    { match: /(bus stand|बस स्टैंड|बस स्टँड)/i, label: "Bus Stand" },
+    { match: /(school road|स्कूल रोड)/i, label: "School Road" },
+    { match: /(hospital chowk|हॉस्पिटल चौक)/i, label: "Hospital Chowk" }
+  ];
+
+  const foundLandmark = landmarkPatterns.find((item) => item.match.test(raw));
+  const afterNearMatch = raw.match(/(?:near|paas|ke paas|jawalk|जवळ|के पास|mein|madhe|मध्ये|में)\s+([a-zA-Z\u0900-\u097F0-9\s]{3,32})/i);
+
+  if (foundLandmark && wardMatch) {
+    area = `${foundLandmark.label}, ${toTitleCase(wardMatch[0])}`;
+  } else if (foundLandmark) {
+    area = foundLandmark.label;
   } else if (wardMatch) {
     area = toTitleCase(wardMatch[0]);
+  } else if (afterNearMatch && !/(kachra|garbage|light|pothole|gaddha|nala|pani|कचरा|गड्ढा|नाला|पानी)/i.test(afterNearMatch[1])) {
+    area = toTitleCase(afterNearMatch[1].trim());
+  } else {
+    locationMissing = true;
   }
 
   let severity = "Moderate";
-  if (/(urgent|turant|bahut|bohot|khup|dangerous|khatra|flood|overflow|3 din|do din|char din|four days)/.test(text)) {
+  if (/(urgent|turant|bahut|bohot|khup|dangerous|khatra|flood|overflow|3 din|do din|char din|four days|खूप|तातडी|खतरनाक)/.test(text)) {
     severity = "Urgent";
+  } else if (/(high|kharab|broken|jam|बंद|खराब|जाम)/.test(text)) {
+    severity = "High";
   }
 
-  const summary = buildSimpleSummary(category, area, transcript);
+  const summary = buildSimpleSummary(category, area || "unspecified location", raw);
 
   return {
     category,
     area,
+    locationMissing,
+    lowConfidence,
     severity,
     summary,
     language,
@@ -133,9 +155,9 @@ function toTitleCase(str) {
 function buildSimpleSummary(category, area, transcript) {
   const clean = (transcript || "").trim();
   if (!clean) {
-    return `${category} issue reported in ${area}.`;
+    return `${category} issue reported at ${area}.`;
   }
-  return `${category} issue near ${area}: "${clean.slice(0, 95)}${clean.length > 95 ? "..." : ""}"`;
+  return `${category} issue at ${area}: "${clean.slice(0, 90)}${clean.length > 90 ? "..." : ""}"`;
 }
 
 function matchStatusQuery(queryText) {
@@ -146,16 +168,16 @@ function matchStatusQuery(queryText) {
     if (found) return found;
   }
 
-  if (/(light|streetlight|batti|andhera|shivaji)/.test(q)) {
+  if (/(light|streetlight|batti|andhera|shivaji|लाइट|बत्ती|अंधेरा)/.test(q)) {
     return complaints.find((c) => c.category === "Streetlight") || complaints[0];
   }
-  if (/(kachra|garbage|kacra|market|bin|safai)/.test(q)) {
+  if (/(kachra|garbage|kacra|market|bin|safai|कचरा|कचऱ्या|सफाई)/.test(q)) {
     return complaints.find((c) => c.category === "Garbage & Waste") || complaints[1];
   }
-  if (/(nala|drain|pani|water|station)/.test(q)) {
+  if (/(nala|drain|pani|water|station|नाला|पाणी|पानी)/.test(q)) {
     return complaints.find((c) => c.category === "Drainage & Water") || complaints[2];
   }
-  if (/(gaddha|pothole|road|sadak|gandhi)/.test(q)) {
+  if (/(gaddha|pothole|road|sadak|gandhi|गड्ढा|खड्डा|रस्ता)/.test(q)) {
     return complaints.find((c) => c.category === "Pothole & Road") || complaints[3];
   }
 
@@ -238,17 +260,27 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await parseBody(req);
       const transcript = (body.transcript || "").trim();
+      const area = (body.area || "").trim();
+      const summary = (body.summary || "").trim();
+
       if (!transcript) {
-        return sendJson(res, 400, { error: "Please speak or enter an issue first." });
+        return sendJson(res, 400, { error: "Please speak or enter a complaint description first." });
       }
+      if (!area) {
+        return sendJson(res, 400, { error: "Location / Landmark is required before filing a ticket." });
+      }
+      if (!summary) {
+        return sendJson(res, 400, { error: "Summary is required before filing a ticket." });
+      }
+
       const parsed = classifyComplaint(transcript, body.language || "hi-IN");
       const newTicket = {
         id: `JN-${nextIdNumber++}`,
         category: body.category || parsed.category,
-        area: body.area || parsed.area,
+        area,
         severity: body.severity || parsed.severity,
         status: "Submitted",
-        summary: body.summary || parsed.summary,
+        summary,
         originalTranscript: transcript,
         language: body.language || "hi-IN",
         confirmations: 1,

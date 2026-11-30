@@ -12,22 +12,30 @@
       <div>
         <div class="brand-row">
           <span class="brand-badge">JANORA</span>
-          <span class="pill">Voice-First Civic Prototype</span>
+          <span class="pill">Multilingual Civic Voice Prototype</span>
         </div>
-        <p class="subtitle">Speak in Hindi, Marathi, or Hinglish to report, verify, and track local issues.</p>
+        <p class="subtitle">Report issues, verify neighbor fixes, and check status by voice across Indian languages.</p>
       </div>
       <div class="lang-box">
-        <label for="langSelect">Language</label>
+        <label for="langSelect">Reply & Voice Language</label>
         <select id="langSelect">
-          <option value="hi-IN">Hindi / Hinglish</option>
-          <option value="mr-IN">Marathi / Marathlish</option>
+          <option value="hi-IN">Hindi / Hinglish (हिन्दी)</option>
+          <option value="mr-IN">Marathi / Marathlish (मराठी)</option>
+          <option value="ta-IN">Tamil (தமிழ்)</option>
+          <option value="te-IN">Telugu (తెలుగు)</option>
+          <option value="kn-IN">Kannada (ಕನ್ನಡ)</option>
+          <option value="bn-IN">Bengali (বাংলা)</option>
+          <option value="gu-IN">Gujarati (ગુજરાતી)</option>
+          <option value="pa-IN">Punjabi (ਪੰਜਾਬੀ)</option>
+          <option value="or-IN">Odia (ଓଡ଼ିଆ)</option>
+          <option value="ur-IN">Urdu (اردو)</option>
           <option value="en-IN">English (India)</option>
         </select>
       </div>
     </header>
 
     <div id="keyBanner" class="info-banner">
-      No secret API key required at startup (Key not set for optional external AI; local voice + rule parser active).
+      Starts without secret API keys (Key not set for optional external AI; multi-language voice & rule parser active).
     </div>
 
     <nav class="tabs" role="tablist">
@@ -39,34 +47,47 @@
     <!-- TAB 1: VOICE REPORT -->
     <section id="reportTab" class="tab-panel active">
       <div class="card mic-card">
-        <div id="voiceStateBadge" class="status-pill idle">Idle — Ready to Listen</div>
+        <div class="mic-header-row">
+          <div id="voiceStateBadge" class="status-pill idle">Idle — Ready to Listen</div>
+          <span class="step-chip">Step 1: Speak or Pick Sample</span>
+        </div>
+
         <button id="micReportBtn" class="mic-btn" type="button">
           <span class="mic-icon">MIC</span>
           <span id="micReportLabel">Tap to Speak Issue</span>
         </button>
-        <p class="hint">Try sample voice phrases if your mic is muted or in a quiet room:</p>
+
+        <p class="hint">Quick test phrases (works even without a microphone):</p>
         <div class="sample-row">
-          <button type="button" class="chip" data-sample="Ward 4 mein do din se kachra nahi utha hai, chowk ke paas">Hindi: Garbage (Ward 4)</button>
-          <button type="button" class="chip" data-sample="Shivaji Chowk ke paas char din se streetlight band hai">Hindi: Streetlight</button>
-          <button type="button" class="chip" data-sample="Main Market Lane madhe kachra khup jamla ahe">Marathi: Market Waste</button>
-          <button type="button" class="chip" data-sample="shhh loud traffic noise background unclear">Test: Noisy Speech</button>
+          <button type="button" class="chip" data-sample="Shivaji Chowk ke paas char din se streetlight band hai">Streetlight (Hindi)</button>
+          <button type="button" class="chip" data-sample="Gandhi Nagar crossroad par bada gaddha hai">Pothole (Hinglish)</button>
+          <button type="button" class="chip" data-sample="Station Road ke paas nala jam hai aur pani bhar gaya hai">Drainage (Hindi)</button>
+          <button type="button" class="chip" data-sample="Main Market Lane madhe kachra khup jamla ahe">Waste (Marathi)</button>
+          <button type="button" class="chip" data-sample="Streetlight band hai raat mein">No Location Test</button>
+          <button type="button" class="chip" data-sample="shhh loud traffic noise background unclear">Noisy Audio Test</button>
         </div>
 
-        <label class="field-label" for="reportTranscript">Spoken / Editable Transcript</label>
-        <textarea id="reportTranscript" rows="3" placeholder="Speak your issue or pick a sample phrase above..."></textarea>
+        <label class="field-label" for="reportTranscript">Spoken / Editable Transcript *</label>
+        <textarea id="reportTranscript" rows="3" placeholder="Speak your civic issue in any selected language or choose a sample..."></textarea>
 
         <div class="btn-row">
-          <button id="analyzeBtn" class="btn secondary" type="button">Extract Details</button>
+          <button id="analyzeBtn" class="btn primary" type="button">Extract Details</button>
           <button id="clearNoiseBtn" class="btn ghost" type="button">Simulate Unclear Audio</button>
         </div>
       </div>
 
       <div id="draftCard" class="card draft-card hidden">
-        <h3>Confirm Extracted Complaint</h3>
+        <div class="section-head">
+          <h3>Step 2: Review & Confirm Details</h3>
+          <span class="step-chip">Required fields marked *</span>
+        </div>
         <p id="spokenReplyBox" class="voice-reply"></p>
+        <div id="locationPromptBox" class="warn-banner hidden"></div>
+        <div id="formErrorBox" class="error-banner hidden"></div>
+
         <div class="grid-2">
           <div>
-            <label class="field-label" for="draftCategory">Category</label>
+            <label class="field-label" for="draftCategory">Category *</label>
             <select id="draftCategory">
               <option>Garbage & Waste</option>
               <option>Streetlight</option>
@@ -75,7 +96,7 @@
             </select>
           </div>
           <div>
-            <label class="field-label" for="draftSeverity">Severity</label>
+            <label class="field-label" for="draftSeverity">Severity *</label>
             <select id="draftSeverity">
               <option>Moderate</option>
               <option>High</option>
@@ -83,14 +104,15 @@
             </select>
           </div>
         </div>
-        <label class="field-label" for="draftArea">Area / Landmark</label>
-        <input id="draftArea" type="text" />
 
-        <label class="field-label" for="draftSummary">Summary</label>
-        <input id="draftSummary" type="text" />
+        <label class="field-label" for="draftArea">Area / Landmark / Ward *</label>
+        <input id="draftArea" type="text" placeholder="e.g., Shivaji Chowk, Ward 4" />
+
+        <label class="field-label" for="draftSummary">Issue Summary *</label>
+        <input id="draftSummary" type="text" placeholder="Short summary of the civic problem" />
 
         <div class="btn-row">
-          <button id="submitTicketBtn" class="btn primary" type="button">File Civic Ticket</button>
+          <button id="submitTicketBtn" class="btn primary" type="button">Submit Civic Ticket</button>
           <button id="reRecordBtn" class="btn secondary" type="button">Re-speak / Edit</button>
         </div>
       </div>
@@ -105,7 +127,7 @@
           <h2>Nearby Issues & Resolution Check</h2>
           <button id="refreshFeedBtn" class="btn small secondary" type="button">Refresh</button>
         </div>
-        <p class="hint">Confirm active neighborhood issues or speak/tap if a marked-resolved problem is still broken.</p>
+        <p class="hint">Confirm active neighborhood issues or flag a marked-resolved ticket if the problem is still there.</p>
         <div id="feedList" class="feed-list"></div>
       </div>
     </section>
@@ -114,7 +136,7 @@
     <section id="statusTab" class="tab-panel">
       <div class="card">
         <h2>Ask Status by Voice</h2>
-        <p class="hint">Ask about a ticket or issue type, such as <em>"Mera streetlight wala complaint ka kya hua?"</em> or <em>"JN-102 status"</em>.</p>
+        <p class="hint">Ask about a ticket or issue type in your selected language.</p>
         <div class="btn-row">
           <button id="micStatusBtn" class="btn primary" type="button">Speak Status Question</button>
           <button type="button" class="chip" data-status-query="Mera streetlight wala complaint ka kya hua?">Ask: Streetlight</button>

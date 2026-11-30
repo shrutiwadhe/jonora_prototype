@@ -13,6 +13,8 @@ const clearNoiseBtn = document.getElementById("clearNoiseBtn");
 
 const draftCard = document.getElementById("draftCard");
 const spokenReplyBox = document.getElementById("spokenReplyBox");
+const locationPromptBox = document.getElementById("locationPromptBox");
+const formErrorBox = document.getElementById("formErrorBox");
 const draftCategory = document.getElementById("draftCategory");
 const draftSeverity = document.getElementById("draftSeverity");
 const draftArea = document.getElementById("draftArea");
@@ -28,6 +30,67 @@ const micStatusBtn = document.getElementById("micStatusBtn");
 const statusQueryInput = document.getElementById("statusQueryInput");
 const checkStatusBtn = document.getElementById("checkStatusBtn");
 const statusResultCard = document.getElementById("statusResultCard");
+
+const I18N = {
+  "mr-IN": {
+    noisy: "आजूबाजूचा आवाज जास्त आहे किंवा शब्द स्पष्ट नाहीत. कृपया शांत ठिकाणाहून पुन्हा बोला किंवा नमुना वाक्य निवडा.",
+    confirmWithArea: (area, cat) =>
+      `मला समजले: ${area} येथे ${cat} ची तक्रार आहे. ही नोंद करायची का?`,
+    askLocation: (cat) =>
+      `तक्रार (${cat}) साठी ठिकाण किंवा परिसर स्पष्ट झालेला नाही. कृपया खाली 'Area / Landmark / Ward' मध्ये ठिकाण सांगा.`,
+    ticketCreated: (id, cat, area) =>
+      `तिकीट ${id} (${cat} — ${area}) नोंदवले गेले आहे.`,
+    statusReply: (id, status) =>
+      `तिकीट ${id} ची सद्यस्थिती आहे: ${status}.`,
+    verifySaved: (id, disputed) =>
+      disputed ? `${id} वर अद्याप काम झाले नसल्याची नोंद झाली आहे.` : `${id} साठी तुमची पडताळणी जतन झाली आहे.`
+  },
+  "en-IN": {
+    noisy: "Background noise was too high or the speech was unclear. Please speak from a quieter spot or pick a sample phrase.",
+    confirmWithArea: (area, cat) =>
+      `I understood: there is a ${cat} issue at ${area}. Should I log this complaint?`,
+    askLocation: (cat) =>
+      `I detected a ${cat} issue, but no location or landmark was mentioned. Please enter the area, landmark, or ward below.`,
+    ticketCreated: (id, cat, area) =>
+      `Ticket ${id} (${cat} — ${area}) has been submitted.`,
+    statusReply: (id, status) =>
+      `Current status for ticket ${id} is: ${status}.`,
+    verifySaved: (id, disputed) =>
+      disputed ? `Dispute recorded for ${id} as still unresolved.` : `Community update saved for ${id}.`
+  },
+  "hi-IN": {
+    noisy: "Aas-paas ka shor zyada hai ya baat saaf nahi aayi. Kripya thoda shant jagah se dobara bolein ya sample phrase chunein.",
+    confirmWithArea: (area, cat) =>
+      `Maine samjha: ${area} mein ${cat} ki samasya hai. Kya main ise darj kar doon?`,
+    askLocation: (cat) =>
+      `${cat} ki samasya samajh aayi, lekin jagah ya landmark nahi mila. Kripya neeche Area / Landmark bharein.`,
+    ticketCreated: (id, cat, area) =>
+      `Ticket ${id} (${cat} — ${area}) darj ho gayi hai.`,
+    statusReply: (id, status) =>
+      `Ticket ${id} ka status hai: ${status}.`,
+    verifySaved: (id, disputed) =>
+      disputed ? `${id} par still broken / dispute darj ho gaya hai.` : `${id} ke liye community update save ho gaya hai.`
+  }
+};
+
+function getCopy() {
+  const selected = langSelect.value;
+  if (I18N[selected]) return I18N[selected];
+  const langName = langSelect.options[langSelect.selectedIndex]?.text || selected;
+  return {
+    noisy: `Unclear or noisy audio in ${langName}. Please speak clearly from a quieter place or choose a sample phrase.`,
+    confirmWithArea: (area, cat) =>
+      `[${langName}] Understood: ${cat} issue at ${area}. Should I submit this ticket?`,
+    askLocation: (cat) =>
+      `[${langName}] Detected a ${cat} issue, but no location or landmark was found. Please enter Area / Landmark / Ward below.`,
+    ticketCreated: (id, cat, area) =>
+      `[${langName}] Ticket ${id} (${cat} — ${area}) has been filed.`,
+    statusReply: (id, status) =>
+      `[${langName}] Ticket ${id} status: ${status}.`,
+    verifySaved: (id, disputed) =>
+      disputed ? `[${langName}] ${id} marked as disputed / still broken.` : `[${langName}] Verification saved for ${id}.`
+  };
+}
 
 function setVoiceState(mode, text) {
   voiceStateBadge.className = `status-pill ${mode}`;
@@ -62,13 +125,17 @@ function isNoisyOrUnclear(text) {
 
 async function analyzeTranscript() {
   const text = reportTranscript.value.trim();
+  const copy = getCopy();
+  formErrorBox.classList.add("hidden");
+  locationPromptBox.classList.add("hidden");
+
   if (isNoisyOrUnclear(text)) {
     setVoiceState("warn", "Unclear / Noisy Audio");
-    const fallbackMsg =
-      "Aas-paas ka shor zyada hai ya baat saaf nahi aayi. Kripya thoda shant jagah se dobara bolein ya sample phrase chunein.";
-    spokenReplyBox.textContent = fallbackMsg;
+    spokenReplyBox.textContent = copy.noisy;
+    draftArea.value = "";
+    draftSummary.value = "";
     draftCard.classList.remove("hidden");
-    speakBack(fallbackMsg);
+    speakBack(copy.noisy);
     return;
   }
 
@@ -82,14 +149,23 @@ async function analyzeTranscript() {
 
   draftCategory.value = parsed.category;
   draftSeverity.value = parsed.severity;
-  draftArea.value = parsed.area;
-  draftSummary.value = parsed.summary;
+  draftArea.value = parsed.area || "";
+  draftSummary.value = parsed.summary || "";
 
-  const confirmPrompt = `Maine samjha: ${parsed.area} mein ${parsed.category} ki samasya hai. Kya main ise darj kar doon?`;
-  spokenReplyBox.textContent = confirmPrompt;
+  if (!parsed.area || parsed.locationMissing) {
+    locationPromptBox.textContent = copy.askLocation(parsed.category);
+    locationPromptBox.classList.remove("hidden");
+    spokenReplyBox.textContent = copy.askLocation(parsed.category);
+    setVoiceState("warn", "Location Needed");
+    speakBack(copy.askLocation(parsed.category));
+  } else {
+    const promptText = copy.confirmWithArea(parsed.area, parsed.category);
+    spokenReplyBox.textContent = promptText;
+    setVoiceState("idle", "Ready for Confirmation");
+    speakBack(promptText);
+  }
+
   draftCard.classList.remove("hidden");
-  setVoiceState("idle", "Ready for Confirmation");
-  speakBack(confirmPrompt);
 }
 
 analyzeBtn.addEventListener("click", analyzeTranscript);
@@ -101,6 +177,8 @@ clearNoiseBtn.addEventListener("click", () => {
 
 reRecordBtn.addEventListener("click", () => {
   draftCard.classList.add("hidden");
+  formErrorBox.classList.add("hidden");
+  locationPromptBox.classList.add("hidden");
   reportTranscript.focus();
   setVoiceState("idle", "Idle — Ready to Listen");
 });
@@ -113,12 +191,37 @@ document.querySelectorAll("[data-sample]").forEach((chip) => {
 });
 
 submitTicketBtn.addEventListener("click", async () => {
+  const transcript = reportTranscript.value.trim();
+  const area = draftArea.value.trim();
+  const summary = draftSummary.value.trim();
+
+  if (!transcript) {
+    formErrorBox.textContent = "Please enter or speak the issue transcript first.";
+    formErrorBox.classList.remove("hidden");
+    return;
+  }
+  if (!area) {
+    formErrorBox.textContent = "Please fill in the Area / Landmark / Ward field before submitting.";
+    formErrorBox.classList.remove("hidden");
+    draftArea.focus();
+    return;
+  }
+  if (!summary) {
+    formErrorBox.textContent = "Please fill in the Issue Summary field before submitting.";
+    formErrorBox.classList.remove("hidden");
+    draftSummary.focus();
+    return;
+  }
+
+  formErrorBox.classList.add("hidden");
+  locationPromptBox.classList.add("hidden");
+
   const payload = {
-    transcript: reportTranscript.value.trim(),
+    transcript,
     category: draftCategory.value,
     severity: draftSeverity.value,
-    area: draftArea.value.trim(),
-    summary: draftSummary.value.trim(),
+    area,
+    summary,
     language: langSelect.value
   };
 
@@ -129,20 +232,25 @@ submitTicketBtn.addEventListener("click", async () => {
   });
   const data = await res.json();
 
-  if (data.ticket) {
-    const msg = `Ticket ${data.ticket.id} (${data.ticket.category} — ${data.ticket.area}) darj ho gayi hai.`;
-    createdBanner.textContent = msg;
-    createdBanner.classList.remove("hidden");
-    draftCard.classList.add("hidden");
-    speakBack(msg);
-    loadComplaints();
+  if (!res.ok || !data.ticket) {
+    formErrorBox.textContent = data.error || "Could not submit ticket.";
+    formErrorBox.classList.remove("hidden");
+    return;
   }
+
+  const copy = getCopy();
+  const msg = copy.ticketCreated(data.ticket.id, data.ticket.category, data.ticket.area);
+  createdBanner.textContent = msg;
+  createdBanner.classList.remove("hidden");
+  draftCard.classList.add("hidden");
+  speakBack(msg);
+  loadComplaints();
 });
 
 micReportBtn.addEventListener("click", () => {
   if (!SpeechRecognition) {
     setVoiceState("warn", "Browser Mic Unavailable — Use Sample");
-    reportTranscript.value = "Ward 4 mein do din se kachra nahi utha hai, chowk ke paas";
+    reportTranscript.value = "Shivaji Chowk ke paas char din se streetlight band hai";
     analyzeTranscript();
     return;
   }
@@ -217,10 +325,8 @@ function renderFeed(items) {
       });
       const updated = await res.json();
       if (updated.ticket) {
-        const msg =
-          action === "dispute"
-            ? `${id} par still broken / dispute darj ho gaya hai.`
-            : `${id} ke liye community update save ho gaya hai.`;
+        const copy = getCopy();
+        const msg = copy.verifySaved(id, action === "dispute");
         speakBack(msg);
         loadComplaints();
       }
@@ -266,7 +372,8 @@ async function queryStatus(text) {
     </div>
   `;
 
-  speakBack(`Ticket ${t.id} ka status hai: ${t.status}.`);
+  const copy = getCopy();
+  speakBack(copy.statusReply(t.id, t.status));
 }
 
 checkStatusBtn.addEventListener("click", () => queryStatus());
